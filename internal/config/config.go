@@ -1,5 +1,15 @@
 package config
 
+import (
+	"bytes"
+	"fmt"
+	"os"
+
+	"github.com/goccy/go-yaml"
+)
+
+const ConfigVersion = 1
+
 type Config struct {
 	Version   int        `yaml:"version"`
 	Templates []Template `yaml:"templates"`
@@ -54,4 +64,39 @@ type Deploy struct {
 	// Action defines the operation to use on this deploy.
 	// Defaults to symlink
 	Action DeployAction `yaml:"action"`
+}
+
+// Load loads a Config from a file and returns it
+func Load(path string) (Config, error) {
+	if path == "" {
+		return Config{}, fmt.Errorf("config path must be set")
+	}
+
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, fmt.Errorf("reading config file %s: %w", path, err)
+	}
+
+	// Read config file version first
+	vPath, err := yaml.PathString("$.version")
+	if err != nil {
+		return Config{}, err
+	}
+
+	var version int
+	if err := vPath.Read(bytes.NewReader(contents), &version); err != nil {
+		return Config{}, fmt.Errorf("error reading version from config file: %w", err)
+	}
+
+	// For now we are just expecting a static hardcoded version.
+	if version != ConfigVersion {
+		return Config{}, fmt.Errorf("unsupported config version: %d", version)
+	}
+
+	var config Config
+	if err := yaml.Unmarshal(contents, &config); err != nil {
+		return Config{}, fmt.Errorf("when marshalling config: %w", err)
+	}
+
+	return config, nil
 }
