@@ -1,10 +1,9 @@
 package cmd
 
-import "fmt"
+import "os"
 
-type ApplyOptions struct{}
+type ApplyOptions PlanOptions
 
-func (v *ApplyOptions) Run() error {
-	fmt.Println("apply: hello world")
-	return nil
+func (o *ApplyOptions) Run() error {
+	return (*PlanOptions)(o).run(os.Stdout, true)
 }

@@ -1,0 +1,42 @@
+env HOME=$WORK/dest
+symlink dest/.bashrc -> ../repo/home/bashrc
+symlink dest/nvim -> ../repo/config/nvim
+
+# Resolve sources relative to the repository even when invoked from outside it.
+exec dotgen plan -c repo/.dotgen/config.yaml
+cmpenv stdout plan.txt
+! stderr .
+! exists dest/.profile
+
+-- repo/.dotgen/config.yaml --
+version: 1
+deploy:
+  - source: home
+    target: "~"
+    dotPrefix: true
+    exclude: ["**/*.md", private]
+  - source: config/nvim
+    target: ~/nvim
+    action: symlink-dir
+  - source: bin
+    target: ~/bin
+    action: copy
+-- repo/home/bashrc --
+export EDITOR=nvim
+-- repo/home/profile --
+source ~/.bashrc
+-- repo/home/README.md --
+ignored
+-- repo/home/private/key --
+ignored
+-- repo/config/nvim/init.lua --
+vim.opt.number = true
+-- repo/bin/tool --
+tool contents
+-- dest/bin/tool --
+tool contents
+-- plan.txt --
+[unchanged][symlink] home/bashrc -> $HOME/.bashrc
+[create][symlink] home/profile -> $HOME/.profile
+[unchanged][symlink] config/nvim -> $HOME/nvim
+[unchanged][copy] bin/tool -> $HOME/bin/tool

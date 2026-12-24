@@ -1,0 +1,68 @@
+env HOME=$WORK/dest
+exec dotgen apply -c repo/.dotgen/config.yaml
+cmpenv stdout created.txt
+! stderr .
+exec test -L dest/.profile
+exec test -L dest/.config/nvim
+! exec test -L dest/bin/tool
+! exec test -L dest/.ssh/config
+cmp dest/.profile repo/home/profile
+cmp dest/.config/nvim/init.lua repo/nvim/init.lua
+cmp dest/bin/tool repo/bin/tool
+cmp dest/.ssh/config expected
+cmp repo/runs once
+
+# A second apply compares the installed contents and links without replacing them.
+exec dotgen apply -c repo/.dotgen/config.yaml
+cmpenv stdout unchanged.txt
+! stderr .
+cmp repo/runs twice
+
+-- repo/.dotgen/config.yaml --
+version: 1
+templates:
+  - match: "**/*.tmpl"
+    trimSuffix: .tmpl
+    command: [sh, -c, 'echo run >> runs; cat prefix -']
+deploy:
+  - source: home
+    target: "~"
+    dotPrefix: true
+  - source: nvim
+    target: ~/.config/nvim
+    action: symlink-dir
+  - source: bin
+    target: ~/bin
+    action: copy
+-- repo/home/profile --
+export EDITOR=nvim
+-- repo/nvim/init.lua --
+vim.opt.number = true
+-- repo/bin/tool --
+tool contents
+-- repo/prefix --
+Host work
+-- repo/home/ssh/config.tmpl --
+  User alice
+-- expected --
+Host work
+  User alice
+-- once --
+run
+-- twice --
+run
+run
+-- created.txt --
+[create][mkdir] $HOME
+[create][symlink] home/profile -> $HOME/.profile
+[create][mkdir] $HOME/.ssh
+[create][template] home/ssh/config.tmpl -> $HOME/.ssh/config
+[create][mkdir] $HOME/.config
+[create][symlink] nvim -> $HOME/.config/nvim
+[create][mkdir] $HOME/bin
+[create][copy] bin/tool -> $HOME/bin/tool
+-- unchanged.txt --
+[unchanged][symlink] home/profile -> $HOME/.profile
+[unchanged][template] home/ssh/config.tmpl -> $HOME/.ssh/config
+[unchanged][symlink] nvim -> $HOME/.config/nvim
+[unchanged][copy] bin/tool -> $HOME/bin/tool

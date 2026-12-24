@@ -1,0 +1,20 @@
+env HOME=$WORK/dest
+exitcode 1 dotgen plan --force
+! stdout .
+stderr 'duplicate target .*dest/config'
+! exists rendered
+! exists dest
+
+-- .dotgen/config.yaml --
+version: 1
+templates:
+  - match: "*.tmpl"
+    trimSuffix: .tmpl
+    command: [sh, -c, 'touch rendered']
+deploy:
+  - source: files
+    target: "~"
+-- files/config --
+plain
+-- files/config.tmpl --
+template

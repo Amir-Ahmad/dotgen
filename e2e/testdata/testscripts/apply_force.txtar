@@ -1,0 +1,59 @@
+env HOME=$WORK/dest SETTING=rendered
+symlink dest/config -> original
+
+# A conflict anywhere prevents even the earlier mkdir and symlink.
+exitcode 2 dotgen apply
+stderr 'no changes applied'
+! exists dest/sub
+cmp dest/profile local
+exec test -L dest/config
+
+# Replace the link itself, not its referent.
+exec dotgen apply --force
+cmpenv stdout applied.txt
+! stderr .
+exec test -L dest/profile
+exec test -L dest/sub/new
+! exec test -L dest/config
+cmp dest/profile home/profile
+cmp dest/config expected
+cmp dest/original local
+cmp dest/data files/data
+
+-- .dotgen/config.yaml --
+version: 1
+templates:
+  - match: "*.tmpl"
+    trimSuffix: .tmpl
+deploy:
+  - source: extra
+    target: ~/sub
+  - source: home
+    target: "~"
+  - source: files
+    target: "~"
+    action: copy
+-- extra/new --
+new
+-- home/profile --
+profile
+-- files/config.tmpl --
+{{ env "SETTING" }}
+-- files/data --
+new data
+-- dest/data --
+old data
+-- dest/profile --
+local
+-- dest/original --
+local
+-- local --
+local
+-- expected --
+rendered
+-- applied.txt --
+[create][mkdir] $HOME/sub
+[create][symlink] extra/new -> $HOME/sub/new
+[update][symlink] home/profile -> $HOME/profile
+[update][template] files/config.tmpl -> $HOME/config
+[update][copy] files/data -> $HOME/data

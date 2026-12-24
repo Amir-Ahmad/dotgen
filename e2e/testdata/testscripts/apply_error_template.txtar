@@ -1,0 +1,18 @@
+env HOME=$WORK/dest
+exitcode 1 dotgen apply
+stderr 'missing environment variable "MISSING_SETTING"'
+! stdout .
+! exists dest
+
+-- .dotgen/config.yaml --
+version: 1
+templates:
+  - match: "*.tmpl"
+    trimSuffix: .tmpl
+deploy:
+  - source: files
+    target: "~"
+-- files/a --
+first
+-- files/b.tmpl --
+{{ env "MISSING_SETTING" }}

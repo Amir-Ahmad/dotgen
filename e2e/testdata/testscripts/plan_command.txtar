@@ -1,0 +1,31 @@
+env HOME=$WORK/dest ENABLE_RENDER=
+exec dotgen plan -c repo/.dotgen/config.yaml
+! stdout .
+! stderr .
+
+# The command reads stdin and a file relative to the repo, not the caller.
+env ENABLE_RENDER=1
+exec dotgen plan -c repo/.dotgen/config.yaml
+cmpenv stdout plan.txt
+! stderr .
+
+-- repo/.dotgen/config.yaml --
+version: 1
+templates:
+  - match: "*.tmpl"
+    trimSuffix: .tmpl
+    command: [cat, prefix, '-']
+    when:
+      env: ENABLE_RENDER
+deploy:
+  - source: files
+    target: "~"
+-- repo/prefix --
+header
+-- repo/files/config.tmpl --
+{{ unprocessed }}
+-- dest/config --
+header
+{{ unprocessed }}
+-- plan.txt --
+[unchanged][template] files/config.tmpl -> $HOME/config

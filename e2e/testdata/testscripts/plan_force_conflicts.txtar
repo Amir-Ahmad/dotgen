@@ -1,0 +1,37 @@
+env HOME=$WORK/dest
+symlink dest/link -> missing
+
+# Force can replace a dangling link, but not a directory or a blocked parent.
+exitcode 2 dotgen plan --force
+cmpenv stdout plan.txt
+! stderr .
+exitcode 2 dotgen apply --force
+cmpenv stdout plan.txt
+stderr 'no changes applied'
+exec test -L dest/link
+exists dest/dir/keep
+cmp dest/blocked local
+! exists dest/blocked/file
+
+-- .dotgen/config.yaml --
+version: 1
+deploy:
+  - source: files
+    target: "~"
+    action: copy
+-- files/blocked/file --
+new
+-- files/dir --
+new
+-- files/link --
+new
+-- dest/dir/keep --
+keep
+-- dest/blocked --
+local edit
+-- local --
+local edit
+-- plan.txt --
+[conflict][copy] files/blocked/file -> $HOME/blocked/file
+[conflict][copy] files/dir -> $HOME/dir
+[update][copy] files/link -> $HOME/link

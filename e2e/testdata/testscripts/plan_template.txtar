@@ -1,0 +1,63 @@
+env HOME=$WORK/dest MY_SECRET=not-for-output
+mkdir $HOME
+
+# Select the variant before matching templates. Only preview the missing directory.
+exec dotgen plan
+cmpenv stdout create.txt
+! stderr .
+! exists $HOME/.ssh
+
+mkdir $HOME/.ssh
+cp rendered $HOME/.ssh/config
+exec dotgen plan
+cmpenv stdout unchanged.txt
+! stderr .
+
+cp local $HOME/.ssh/config
+exitcode 2 dotgen plan
+cmpenv stdout conflict.txt
+! stderr .
+exec dotgen plan --force
+cmpenv stdout update.txt
+! stderr .
+cmp $HOME/.ssh/config local
+
+rm .dotgen/vars.yaml
+exitcode 1 dotgen plan
+! stdout .
+stderr 'vars\.yaml'
+! stderr 'not-for-output'
+
+-- .dotgen/config.yaml --
+version: 1
+varsFile: vars.yaml
+variants:
+  delimiter: "#"
+  prefer: ["${context}"]
+templates:
+  - match: "**/*.tmpl"
+    trimSuffix: .tmpl
+deploy:
+  - source: home
+    target: "~"
+    dotPrefix: true
+-- .dotgen/vars.yaml --
+vars:
+  context: work
+-- home/ssh/config.tmpl --
+fallback
+-- home/ssh/config.tmpl#work --
+{{ env "MY_SECRET" }}
+-- rendered --
+not-for-output
+-- local --
+local edit
+-- create.txt --
+[create][mkdir] $HOME/.ssh
+[create][template] home/ssh/config.tmpl#work -> $HOME/.ssh/config
+-- unchanged.txt --
+[unchanged][template] home/ssh/config.tmpl#work -> $HOME/.ssh/config
+-- conflict.txt --
+[conflict][template] home/ssh/config.tmpl#work -> $HOME/.ssh/config
+-- update.txt --
+[update][template] home/ssh/config.tmpl#work -> $HOME/.ssh/config
