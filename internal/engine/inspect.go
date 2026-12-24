@@ -46,13 +46,14 @@ func (p Plan) inspect(jobs []pending, outputs map[string]fileOutput, root *rootS
 		if parent == StatusConflict {
 			job.Status = StatusConflict
 		} else {
-			job.Status, err = root.inspect(job.Operation, content, p.Force)
+			reply, err := root.run(rootRequest{Op: job.Operation, Content: content, Force: p.Force, Previous: p.state.Targets[job.Target]})
+			job.Status = reply.Status
 			if err != nil {
 				return nil, err
 			}
 		}
 		// Only apply needs to retain the exact bytes we compared.
-		if outputs != nil && job.Action != ActionSymlink && (job.Status == StatusCreate || job.Status == StatusUpdate) {
+		if outputs != nil && job.Action != ActionSymlink && job.Status != StatusConflict {
 			outputs[job.Target] = fileOutput{content, job.mode}
 		}
 		in.ops = append(in.ops, job.Operation)
@@ -80,7 +81,8 @@ func (in *inspector) ensureDir(dir string) (Status, error) {
 	}
 
 	mkdir := Operation{Action: ActionMkdir, Target: dir, Become: !in.userDirs[dir]}
-	mkdir.Status, err = in.root.inspect(mkdir, nil, false)
+	reply, err := in.root.run(rootRequest{Op: mkdir})
+	mkdir.Status = reply.Status
 	if err != nil {
 		return "", err
 	}
@@ -91,7 +93,7 @@ func (in *inspector) ensureDir(dir string) (Status, error) {
 	return mkdir.Status, nil
 }
 
-func inspectDestination(op Operation, content []byte, force bool) (Status, error) {
+func inspectDestination(op Operation, content []byte, force bool, previous record) (Status, error) {
 	st, err := os.Lstat(op.Target)
 	if errors.Is(err, fs.ErrNotExist) {
 		return StatusCreate, nil
@@ -138,8 +140,17 @@ func inspectDestination(op Operation, content []byte, force bool) (Status, error
 			}
 		}
 	}
-	if !force || (!st.Mode().IsRegular() && st.Mode()&fs.ModeSymlink == 0) {
+	if !st.Mode().IsRegular() && st.Mode()&fs.ModeSymlink == 0 {
 		return StatusConflict, nil
+	}
+	if !force {
+		if previous.Action == "" || previous.Action == ActionMkdir {
+			return StatusConflict, nil
+		}
+		matched, err := previous.matches(op.Target, st)
+		if err != nil || !matched {
+			return StatusConflict, err
+		}
 	}
 	// A symlinked parent can make the target alias the source.
 	src, err := os.Lstat(op.Source)

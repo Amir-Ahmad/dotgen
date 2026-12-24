@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 )
 
 // One helper per plan/apply. Only destination checks and installs cross the
@@ -20,13 +21,16 @@ type rootSession struct {
 }
 
 type rootRequest struct {
-	Op             Operation
-	Content        []byte
-	Mode           os.FileMode
-	Force, Install bool
+	Op                      Operation
+	Content                 []byte
+	Mode                    os.FileMode
+	Force, Install, Resolve bool
+	Previous                record
+	Removing                map[string]bool
 }
 
 type rootReply struct {
+	Parent string
 	Status Status
 	Error  string
 }
@@ -54,15 +58,34 @@ func (s *rootSession) required(op Operation) bool {
 	return op.Become && s.command != nil
 }
 
-func (s *rootSession) inspect(op Operation, content []byte, force bool) (Status, error) {
-	status, err := inspectDestination(op, content, force)
-	if !s.required(op) || !errors.Is(err, os.ErrPermission) {
-		return status, err
+func (req rootRequest) execute() (reply rootReply, err error) {
+	switch {
+	case req.Resolve:
+		reply.Parent, err = filepath.EvalSymlinks(filepath.Dir(req.Op.Target))
+	case req.Op.Stale:
+		reply.Status, err = req.cleanup()
+	case req.Install:
+		err = install(req.Op, fileOutput{req.Content, req.Mode})
+	default:
+		reply.Status, err = inspectDestination(req.Op, req.Content, req.Force, req.Previous)
+	}
+	return
+}
+
+func (s *rootSession) run(req rootRequest) (rootReply, error) {
+	if !s.required(req.Op) {
+		return req.execute()
+	}
+	if !req.Install {
+		reply, err := req.execute()
+		if !errors.Is(err, os.ErrPermission) {
+			return reply, err
+		}
 	}
 	if err := s.start(); err != nil {
-		return "", fmt.Errorf("%s: %w", op.Target, err)
+		return rootReply{}, fmt.Errorf("%s: %w", req.Op.Target, err)
 	}
-	return s.call(rootRequest{Op: op, Content: content, Force: force})
+	return s.call(req)
 }
 
 func (s *rootSession) start() error {
@@ -106,18 +129,18 @@ func (s *rootSession) close() {
 	}
 }
 
-func (s *rootSession) call(req rootRequest) (Status, error) {
+func (s *rootSession) call(req rootRequest) (rootReply, error) {
 	if err := s.enc.Encode(req); err != nil {
-		return "", fmt.Errorf("sending become request: %w", err)
+		return rootReply{}, fmt.Errorf("sending become request: %w", err)
 	}
 	var reply rootReply
 	if err := s.dec.Decode(&reply); err != nil {
-		return "", fmt.Errorf("reading become reply: %w", err)
+		return rootReply{}, fmt.Errorf("reading become reply: %w", err)
 	}
 	if reply.Error != "" {
-		return "", errors.New(reply.Error)
+		return rootReply{}, errors.New(reply.Error)
 	}
-	return reply.Status, nil
+	return reply, nil
 }
 
 // ServeBecome handles requests from the unprivileged dotgen process.
@@ -136,13 +159,7 @@ func ServeBecome(r io.Reader, w io.Writer) error {
 		if !req.Op.Become {
 			return errors.New("unexpected unprivileged operation")
 		}
-		var reply rootReply
-		var err error
-		if req.Install {
-			err = install(req.Op, fileOutput{req.Content, req.Mode})
-		} else {
-			reply.Status, err = inspectDestination(req.Op, req.Content, req.Force)
-		}
+		reply, err := req.execute()
 		if err != nil {
 			reply.Error = err.Error()
 		}

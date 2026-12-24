@@ -16,6 +16,8 @@ type Plan struct {
 	Force               bool
 	conf                config.Config
 	baseDir             string
+	statePath           string
+	state               *deploymentState
 	builtins, env, vars map[string]string
 }
 
@@ -29,6 +31,9 @@ type pending struct {
 func (p Plan) Compute() ([]Operation, error) {
 	root := newRootSession()
 	defer root.close()
+	if err := p.loadState(); err != nil {
+		return nil, err
+	}
 	return p.compute(nil, root)
 }
 
@@ -55,7 +60,23 @@ func (p Plan) compute(outputs map[string]fileOutput, root *rootSession) ([]Opera
 	if err := checkTargets(jobs); err != nil {
 		return nil, err
 	}
-	return p.inspect(jobs, outputs, root)
+	if p.statePath != "" {
+		stateName := resolvedName(p.statePath)
+		for _, job := range jobs {
+			target, source := resolvedName(job.Target), resolvedName(job.Source)
+			if target == stateName || source == stateName || strings.HasPrefix(job.Target, p.statePath+"/") {
+				return nil, fmt.Errorf("deployment overlaps state file %s", p.statePath)
+			}
+			if target == source {
+				return nil, fmt.Errorf("target aliases its source: %s", job.Target)
+			}
+		}
+	}
+	ops, err := p.inspect(jobs, outputs, root)
+	if err != nil {
+		return nil, err
+	}
+	return p.cleanup(ops, root)
 }
 
 func (p Plan) discover(dep config.Deploy, v variants, rules []config.Template) ([]pending, error) {

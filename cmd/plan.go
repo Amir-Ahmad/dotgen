@@ -12,6 +12,7 @@ import (
 )
 
 var statusColours = map[engine.Status]*color.Color{
+	engine.StatusRemove:    color.New(color.FgRed),
 	engine.StatusCreate:    color.New(color.FgGreen),
 	engine.StatusUpdate:    color.New(color.FgYellow),
 	engine.StatusUnchanged: color.New(color.FgHiBlack),
@@ -55,6 +56,9 @@ func (o *PlanOptions) run(w io.Writer, apply bool) error {
 		status := statusColours[op.Status].Sprintf("[%s]", op.Status)
 		if op.Become {
 			status += "[become]"
+		}
+		if op.Stale && op.Status == engine.StatusConflict {
+			status += "[remove]"
 		}
 		source := ""
 		if op.Source != "" {

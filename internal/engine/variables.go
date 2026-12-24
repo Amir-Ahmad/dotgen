@@ -30,6 +30,14 @@ func LoadPlan(path string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
+	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)) + ".state.json"
+	if filepath.Base(path) == "config.yaml" {
+		name = "state.json"
+	}
+	p.statePath = filepath.Join(filepath.Dir(path), name)
+	if p.statePath == path {
+		return Plan{}, fmt.Errorf("config and state paths overlap")
+	}
 	if conf.VarsFile != "" {
 		name, err := p.expandPath(conf.VarsFile)
 		if err != nil {

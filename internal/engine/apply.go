@@ -23,6 +23,14 @@ func (p Plan) Apply() ([]Operation, error) {
 }
 
 func (p Plan) apply(root *rootSession) ([]Operation, error) {
+	unlock, err := p.lock()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	if err := p.loadState(); err != nil {
+		return nil, err
+	}
 	outputs := make(map[string]fileOutput)
 	ops, err := p.compute(outputs, root)
 	if err != nil {
@@ -41,18 +49,19 @@ func (p Plan) apply(root *rootSession) ([]Operation, error) {
 			break
 		}
 	}
+	if err := p.saveState(); err != nil {
+		return nil, err
+	}
 	for _, op := range ops {
-		if op.Status == StatusUnchanged {
-			continue
-		}
 		output := outputs[op.Target]
-		if root.required(op) {
-			_, err = root.call(rootRequest{Op: op, Content: output.content, Mode: output.mode, Install: true})
-		} else {
-			err = install(op, output)
+		if op.Status != StatusUnchanged {
+			_, err = root.run(rootRequest{Op: op, Content: output.content, Mode: output.mode, Install: true, Previous: p.state.Targets[op.Target]})
+			if err != nil {
+				return nil, fmt.Errorf("%s %s: %w", op.Action, op.Target, err)
+			}
 		}
-		if err != nil {
-			return nil, fmt.Errorf("%s %s: %w", op.Action, op.Target, err)
+		if err := p.remember(op, output, root); err != nil {
+			return nil, fmt.Errorf("recording %s: %w", op.Target, err)
 		}
 	}
 	return ops, nil

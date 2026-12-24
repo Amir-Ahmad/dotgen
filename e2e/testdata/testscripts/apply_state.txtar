@@ -1,0 +1,61 @@
+env HOME=$WORK/dest ENABLE=yes
+exec dotgen plan
+! exists .dotgen/state.json
+exec dotgen apply
+stdout '\[unchanged\]\[copy\]'
+exists .dotgen/state.json
+! grep 'private contents' .dotgen/state.json
+cp .dotgen/state.json before
+
+# Adopted copies and templates can be updated without force.
+cp next src/adopted
+cp next src/nested/config.tmpl
+exec dotgen plan
+stdout '\[update\]\[copy\]'
+stdout '\[update\]\[template\]'
+cmp .dotgen/state.json before
+exec dotgen apply
+cmp dest/adopted next
+cmp dest/nested/config next
+
+# A locally edited stale file blocks every removal, even with force.
+cp local dest/adopted
+env ENABLE=
+exitcode 2 dotgen plan --force
+stdout '\[conflict\]\[remove\]\[copy\]'
+exitcode 2 dotgen apply --force
+cmp dest/adopted local
+exists dest/nested/config
+rm dest/adopted
+exec dotgen plan
+stdout '\[remove\]\[template\]'
+stdout '\[remove\]\[mkdir\]'
+exists dest/nested/config
+exec dotgen apply
+! exists dest/nested
+exists dest
+exec dotgen plan
+! stdout .
+! grep 'adopted' .dotgen/state.json
+
+-- .dotgen/config.yaml --
+version: 1
+templates:
+  - match: '**/*.tmpl'
+    trimSuffix: .tmpl
+deploy:
+  - source: src
+    target: '~'
+    action: copy
+    when:
+      env: ENABLE
+-- src/adopted --
+private contents
+-- dest/adopted --
+private contents
+-- src/nested/config.tmpl --
+private contents
+-- next --
+changed
+-- local --
+hand edited

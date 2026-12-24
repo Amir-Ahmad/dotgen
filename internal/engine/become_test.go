@@ -22,7 +22,7 @@ func TestBecomeHelper(t *testing.T) {
 }
 
 func TestBecome(t *testing.T) {
-	p := fixture(t)
+	p := stateFixture(t)
 	writeFile(t, filepath.Join(p.baseDir, "home/profile"), "user")
 	writeFile(t, filepath.Join(p.baseDir, "etc/service"), "system")
 	p.conf.Deploy = append(p.conf.Deploy, config.Deploy{
@@ -57,6 +57,14 @@ func TestBecome(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "system", string(data))
 	}
+	require.NoError(t, os.Remove(filepath.Join(p.baseDir, "etc/service")))
+	root := &rootSession{command: command}
+	_, err = p.apply(root)
+	root.close()
+	require.NoError(t, err)
+	require.Equal(t, 2, starts, "one helper for file and directory cleanup")
+	require.NoDirExists(t, filepath.Dir(service))
+	require.FileExists(t, profile)
 }
 
 func TestBecomeSharedParent(t *testing.T) {

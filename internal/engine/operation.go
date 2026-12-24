@@ -9,6 +9,7 @@ const (
 	ActionMkdir    Action = "mkdir"
 	ActionTemplate Action = "template"
 
+	StatusRemove    Status = "remove"
 	StatusCreate    Status = "create"
 	StatusUpdate    Status = "update"
 	StatusConflict  Status = "conflict"
@@ -23,4 +24,5 @@ type Operation struct {
 	Target string
 	Status Status
 	Become bool
+	Stale  bool
 }
