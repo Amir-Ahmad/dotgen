@@ -12,10 +12,20 @@ func TestBuiltins(t *testing.T) {
 	require.Equal(t, "wsl", operatingSystem("linux", "5.15.0-microsoft-standard-WSL2"))
 	require.Equal(t, "linux", operatingSystem("linux", "6.1"))
 	require.Equal(t, "darwin", operatingSystem("darwin", ""))
-	for _, k := range []string{"OS", "ARCH", "HOSTNAME", "env.HOME"} {
+	for _, k := range []string{"OS", "ARCH", "HOSTNAME", "os", "arch", "hostname", "env.HOME"} {
 		_, err := NewPlan(config.Config{}, t.TempDir(), map[string]string{k: "bad"}, nil)
 		require.ErrorContains(t, err, "reserved")
 	}
+}
+
+func TestBuiltinAliases(t *testing.T) {
+	p := fixture(t)
+	got, err := p.interpolateString("${os}/${arch}/${hostname}")
+	require.NoError(t, err)
+	require.Equal(t, "linux/amd64/amirpc", got)
+	require.True(t, p.enabled(config.When{"os": "linux", "arch": "amd64", "hostname": "amirpc"}))
+	require.False(t, p.enabled(config.When{"Os": "linux"}))
+	require.False(t, p.enabled(config.When{"CONTEXT": "work"}))
 }
 
 func TestInterpolateString(t *testing.T) {
@@ -119,9 +129,9 @@ func TestInterpolateString(t *testing.T) {
 			wantErr:  true,
 		},
 		"var names are case sensitive": {
-			builtins: map[string]string{"OS": "linux"},
-			str:      "${os}",
-			wantErr:  true,
+			vars:    map[string]string{"profile": "work"},
+			str:     "${PROFILE}",
+			wantErr: true,
 		},
 	}
 

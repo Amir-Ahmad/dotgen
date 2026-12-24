@@ -91,9 +91,17 @@ func NewPlan(conf config.Config, baseDir string, vars, env map[string]string) (P
 	return p, nil
 }
 
+func (p Plan) builtin(key string) (string, bool) {
+	if key == strings.ToLower(key) {
+		key = strings.ToUpper(key)
+	}
+	v, ok := p.builtins[key]
+	return v, ok
+}
+
 func (p *Plan) setVars(vars map[string]string) error {
 	for k := range vars {
-		if _, ok := p.builtins[k]; ok || strings.HasPrefix(k, "env.") {
+		if _, ok := p.builtin(k); ok || strings.HasPrefix(k, "env.") {
 			return fmt.Errorf("variable %q is reserved", k)
 		}
 	}
@@ -106,7 +114,7 @@ func (p Plan) lookup(key string) (string, bool) {
 		v, ok := p.env[name]
 		return v, ok
 	}
-	if v, ok := p.builtins[key]; ok {
+	if v, ok := p.builtin(key); ok {
 		return v, true
 	}
 	v, ok := p.vars[key]
