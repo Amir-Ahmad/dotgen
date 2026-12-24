@@ -41,6 +41,7 @@ type Deploy struct {
 	Target    string       `yaml:"target"`
 	Exclude   []string     `yaml:"exclude"`
 	Action    DeployAction `yaml:"action"`
+	Become    bool         `yaml:"become"`
 	DotPrefix bool         `yaml:"dotPrefix"`
 	When      When         `yaml:"when"`
 }

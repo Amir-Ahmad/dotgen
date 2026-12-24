@@ -9,12 +9,23 @@ import (
 )
 
 type inspector struct {
-	dirs map[string]Status
-	ops  []Operation
+	root     *rootSession
+	userDirs map[string]bool
+	dirs     map[string]Status
+	ops      []Operation
 }
 
-func (p Plan) inspect(jobs []pending, outputs map[string]fileOutput) ([]Operation, error) {
-	in := inspector{dirs: make(map[string]Status)}
+func (p Plan) inspect(jobs []pending, outputs map[string]fileOutput, root *rootSession) ([]Operation, error) {
+	in := inspector{root: root, dirs: make(map[string]Status), userDirs: make(map[string]bool)}
+	// Shared parents must remain accessible to ordinary deployments, even
+	// when a become job happens to discover them first.
+	for _, job := range jobs {
+		if !job.Become {
+			for d := filepath.Dir(job.Target); !in.userDirs[d]; d = filepath.Dir(d) {
+				in.userDirs[d] = true
+			}
+		}
+	}
 	for _, job := range jobs {
 		var content []byte
 		var err error
@@ -35,7 +46,7 @@ func (p Plan) inspect(jobs []pending, outputs map[string]fileOutput) ([]Operatio
 		if parent == StatusConflict {
 			job.Status = StatusConflict
 		} else {
-			job.Status, err = inspectDestination(job.Operation, content, p.Force)
+			job.Status, err = root.inspect(job.Operation, content, p.Force)
 			if err != nil {
 				return nil, err
 			}
@@ -68,8 +79,8 @@ func (in *inspector) ensureDir(dir string) (Status, error) {
 		return StatusConflict, nil
 	}
 
-	mkdir := Operation{Action: ActionMkdir, Target: dir}
-	mkdir.Status, err = inspectDestination(mkdir, nil, false)
+	mkdir := Operation{Action: ActionMkdir, Target: dir, Become: !in.userDirs[dir]}
+	mkdir.Status, err = in.root.inspect(mkdir, nil, false)
 	if err != nil {
 		return "", err
 	}

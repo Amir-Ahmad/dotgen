@@ -17,8 +17,14 @@ type fileOutput struct {
 // Apply checks the entire plan before writing. On conflict it returns the
 // unapplied plan. A filesystem failure can leave earlier operations in place.
 func (p Plan) Apply() ([]Operation, error) {
+	root := newRootSession()
+	defer root.close()
+	return p.apply(root)
+}
+
+func (p Plan) apply(root *rootSession) ([]Operation, error) {
 	outputs := make(map[string]fileOutput)
-	ops, err := p.compute(outputs)
+	ops, err := p.compute(outputs, root)
 	if err != nil {
 		return nil, err
 	}
@@ -28,10 +34,24 @@ func (p Plan) Apply() ([]Operation, error) {
 		}
 	}
 	for _, op := range ops {
+		if root.required(op) && op.Status != StatusUnchanged {
+			if err := root.start(); err != nil {
+				return nil, fmt.Errorf("%s: %w; no changes applied", op.Target, err)
+			}
+			break
+		}
+	}
+	for _, op := range ops {
 		if op.Status == StatusUnchanged {
 			continue
 		}
-		if err := install(op, outputs[op.Target]); err != nil {
+		output := outputs[op.Target]
+		if root.required(op) {
+			_, err = root.call(rootRequest{Op: op, Content: output.content, Mode: output.mode, Install: true})
+		} else {
+			err = install(op, output)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("%s %s: %w", op.Action, op.Target, err)
 		}
 	}

@@ -9,9 +9,19 @@ import (
 )
 
 type CLI struct {
-	Plan    PlanOptions    `cmd:"" help:"Compute a plan, i.e. dry-run"`
-	Apply   ApplyOptions   `cmd:"" help:"Apply dotfiles"`
-	Version VersionOptions `cmd:"" help:"Display the CLI version"`
+	Plan         PlanOptions    `cmd:"" help:"Compute a plan, i.e. dry-run"`
+	Apply        ApplyOptions   `cmd:"" help:"Apply dotfiles"`
+	Version      VersionOptions `cmd:"" help:"Display the CLI version"`
+	BecomeHelper becomeHelper   `cmd:"" hidden:""`
+}
+
+type becomeHelper struct{}
+
+func (becomeHelper) Run() error {
+	if os.Geteuid() != 0 {
+		return errors.New("become helper requires root privileges")
+	}
+	return engine.ServeBecome(os.Stdin, os.Stdout)
 }
 
 func Execute() {

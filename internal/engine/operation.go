@@ -22,4 +22,5 @@ type Operation struct {
 	Source string
 	Target string
 	Status Status
+	Become bool
 }

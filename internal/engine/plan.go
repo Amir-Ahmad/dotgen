@@ -27,10 +27,12 @@ type pending struct {
 }
 
 func (p Plan) Compute() ([]Operation, error) {
-	return p.compute(nil)
+	root := newRootSession()
+	defer root.close()
+	return p.compute(nil, root)
 }
 
-func (p Plan) compute(outputs map[string]fileOutput) ([]Operation, error) {
+func (p Plan) compute(outputs map[string]fileOutput, root *rootSession) ([]Operation, error) {
 	variants, err := p.variants()
 	if err != nil {
 		return nil, err
@@ -53,7 +55,7 @@ func (p Plan) compute(outputs map[string]fileOutput) ([]Operation, error) {
 	if err := checkTargets(jobs); err != nil {
 		return nil, err
 	}
-	return p.inspect(jobs, outputs)
+	return p.inspect(jobs, outputs, root)
 }
 
 func (p Plan) discover(dep config.Deploy, v variants, rules []config.Template) ([]pending, error) {
@@ -99,7 +101,7 @@ func (p Plan) discover(dep config.Deploy, v variants, rules []config.Template) (
 		return nil, fmt.Errorf("source %s must be a directory", source)
 	}
 	if dep.Action == config.DeployActionSymlinkDir {
-		return []pending{{Operation: Operation{Source: source, Target: target, Action: ActionSymlink}}}, nil
+		return []pending{{Operation: Operation{Source: source, Target: target, Action: ActionSymlink, Become: dep.Become}}}, nil
 	}
 	files, err := v.files(source, exclude)
 	if err != nil {
@@ -108,7 +110,7 @@ func (p Plan) discover(dep config.Deploy, v variants, rules []config.Template) (
 	var jobs []pending
 	for _, file := range files {
 		rel := file.relative
-		job := pending{Operation: Operation{Source: file.source, Action: action}}
+		job := pending{Operation: Operation{Source: file.source, Action: action, Become: dep.Become}}
 		if rule := templateFor(rules, rel); rule != nil {
 			if !p.enabled(rule.When) {
 				continue

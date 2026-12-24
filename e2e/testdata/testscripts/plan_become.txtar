@@ -1,0 +1,24 @@
+env HOME=$WORK/dest
+exec dotgen plan
+cmpenv stdout plan.txt
+! stderr .
+! exists dest
+
+-- .dotgen/config.yaml --
+version: 1
+deploy:
+  - source: home
+    target: "~"
+  - source: etc
+    target: ~/system
+    action: copy
+    become: true
+-- home/profile --
+profile
+-- etc/service --
+service
+-- plan.txt --
+[create][mkdir] $HOME
+[create][symlink] home/profile -> $HOME/profile
+[create][become][mkdir] $HOME/system
+[create][become][copy] etc/service -> $HOME/system/service

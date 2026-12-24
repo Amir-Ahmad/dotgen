@@ -53,6 +53,9 @@ func (o *PlanOptions) run(w io.Writer, apply bool) error {
 	conflicts := false
 	for _, op := range ops {
 		status := statusColours[op.Status].Sprintf("[%s]", op.Status)
+		if op.Become {
+			status += "[become]"
+		}
 		source := ""
 		if op.Source != "" {
 			source, err = filepath.Rel(base, op.Source)
