@@ -24,11 +24,11 @@ deploy:
     action: copy
     exclude: ['**/*.key']
     when:
-      env: ENABLE_HOME
+      env.ENABLE_HOME: "yes"
   - source: extra
     target: ~/extra
     when:
-      env: ENABLE_EXTRA
+      env.ENABLE_EXTRA: "yes"
 -- home/profile --
 base
 -- home/profile#linux --

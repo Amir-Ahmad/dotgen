@@ -37,7 +37,8 @@ deploy:
     action: copy
     become: true
     when:
-      os: linux
+      OS: linux
+      context: home
 ```
 
 `.dotgen/vars.yaml`:
@@ -55,7 +56,7 @@ Sources are directories relative to the repo root (the parent of `.dotgen`). Mis
 
 - `symlink` (default) and `copy` work recursively. `symlink-dir` links the directory itself and disallows `exclude`.
 - `exclude` uses source-relative [doublestar](https://github.com/bmatcuk/doublestar) globs. `dotPrefix` affects only the first path component.
-- All `when` conditions must pass. `when.env` requires a non-empty value.
+- `when` uses the same names as interpolation, without `${}`: `OS`, `ARCH`, `HOSTNAME`, user variables like `context`, and environment variables like `env.ENABLE`. Every value must match exactly. For example, `env.ENABLE: "1"` requires `ENABLE=1`. A missing variable skips the rule, even if the expected value is `""`.
 - The first matching variant in `prefer` wins. The unsuffixed file is the fallback.
 
 ## Templates

@@ -101,6 +101,18 @@ func (p *Plan) setVars(vars map[string]string) error {
 	return nil
 }
 
+func (p Plan) lookup(key string) (string, bool) {
+	if name, ok := strings.CutPrefix(key, "env."); ok {
+		v, ok := p.env[name]
+		return v, ok
+	}
+	if v, ok := p.builtins[key]; ok {
+		return v, true
+	}
+	v, ok := p.vars[key]
+	return v, ok
+}
+
 func (p Plan) interpolateString(s string) (string, error) {
 	// os.Expand silently drops malformed references, which could change a path.
 	for rest := s; ; {
@@ -116,17 +128,8 @@ func (p Plan) interpolateString(s string) (string, error) {
 	}
 	var err error
 	out := os.Expand(s, func(key string) string {
-		if name, ok := strings.CutPrefix(key, "env."); ok {
-			if v, ok := p.env[name]; ok {
-				return v
-			}
-		} else {
-			if v, ok := p.builtins[key]; ok {
-				return v
-			}
-			if v, ok := p.vars[key]; ok {
-				return v
-			}
+		if v, ok := p.lookup(key); ok {
+			return v
 		}
 		err = fmt.Errorf("unresolved variable %q", key)
 		return ""
@@ -156,5 +159,10 @@ func (p Plan) expandPath(s string) (string, error) {
 }
 
 func (p Plan) enabled(w config.When) bool {
-	return (w.OS == "" || w.OS == p.builtins["OS"]) && (w.Env == "" || p.env[w.Env] != "")
+	for key, want := range w {
+		if got, ok := p.lookup(key); !ok || got != want {
+			return false
+		}
+	}
+	return true
 }

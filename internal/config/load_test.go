@@ -69,6 +69,7 @@ deploy:
     target: "~"
     exclude:
       - "**/*.md"
+    when: {OS: linux, context: home, env.REGION: west}
 `,
 			want: Config{
 				Version: 1,
@@ -77,6 +78,7 @@ deploy:
 						Source:  "home",
 						Target:  "~",
 						Exclude: []string{"**/*.md"},
+						When:    When{"OS": "linux", "context": "home", "env.REGION": "west"},
 					},
 				},
 			},

@@ -16,7 +16,7 @@ templates:
     trimSuffix: .tmpl
     command: [cat, prefix, '-']
     when:
-      env: ENABLE_RENDER
+      env.ENABLE_RENDER: "1"
 deploy:
   - source: files
     target: "~"

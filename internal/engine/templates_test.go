@@ -14,7 +14,7 @@ func TestTemplates(t *testing.T) {
 	p.conf.Deploy[0].Action = config.DeployActionCopy
 	p.conf.Templates = []config.Template{
 		{Match: "**/*.tmpl", TrimSuffix: ".tmpl", Exclude: []string{"**/*.op.tmpl", "raw.tmpl"}},
-		{Match: "**/*.op.tmpl", TrimSuffix: ".op.tmpl", Command: []string{"sh", "-c", `tr a-z A-Z; printf %s "$ENABLE_OP"`}, When: config.When{Env: "ENABLE_OP"}},
+		{Match: "**/*.op.tmpl", TrimSuffix: ".op.tmpl", Command: []string{"sh", "-c", `tr a-z A-Z; printf %s "$ENABLE_OP"`}, When: config.When{"env.ENABLE_OP": "on"}},
 	}
 	p.env["FOO"] = "bar"
 	writeFile(t, filepath.Join(p.baseDir, "home/secrets.op.tmpl"), "{{ not go }}")
@@ -36,6 +36,8 @@ func TestTemplates(t *testing.T) {
 	require.Equal(t, ActionTemplate, ops[2].Action)
 	require.Equal(t, StatusUnchanged, ops[2].Status)
 	p.env["ENABLE_OP"] = "yes"
+	require.Len(t, compute(t, p), 2)
+	p.conf.Templates[1].When["env.ENABLE_OP"] = "yes"
 	require.Equal(t, StatusConflict, compute(t, p)[2].Status)
 }
 

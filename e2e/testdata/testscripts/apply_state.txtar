@@ -48,7 +48,7 @@ deploy:
     target: '~'
     action: copy
     when:
-      env: ENABLE
+      env.ENABLE: "yes"
 -- src/adopted --
 private contents
 -- dest/adopted --

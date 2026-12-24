@@ -10,10 +10,7 @@ type Config struct {
 	Deploy    []Deploy   `yaml:"deploy"`
 }
 
-type When struct {
-	OS  string `yaml:"os"`
-	Env string `yaml:"env"`
-}
+type When map[string]string
 
 type Template struct {
 	Match      string   `yaml:"match"`

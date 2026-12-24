@@ -70,17 +70,36 @@ func TestVariantPreferenceAndFallback(t *testing.T) {
 	require.Equal(t, want, compute(t, p))
 }
 
+func TestDeployVariableConditions(t *testing.T) {
+	p := fixture(t)
+	writeFile(t, filepath.Join(p.baseDir, "home/test"), "")
+	p.conf.Deploy[0].When = config.When{"OS": "linux", "ARCH": "amd64", "HOSTNAME": "amirpc", "context": "home", "region": "west"}
+	p.vars["region"] = "west"
+	require.Empty(t, compute(t, p))
+	delete(p.vars, "context")
+	require.Empty(t, compute(t, p))
+	p.vars["context"] = "home"
+	require.Len(t, compute(t, p), 1)
+	p.vars["region"] = "east"
+	require.Empty(t, compute(t, p))
+	p.vars["region"] = "west"
+	p.builtins["OS"] = "darwin"
+	require.Empty(t, compute(t, p))
+}
+
 func TestDeployConditionsAndMissingSources(t *testing.T) {
 	p := fixture(t)
 	dep := &p.conf.Deploy[0]
-	dep.When = config.When{OS: "linux", Env: "ON"}
+	dep.When = config.When{"OS": "linux", "env.ON": "1"}
 	require.Empty(t, compute(t, p))
 	p.env["ON"] = ""
 	require.Empty(t, compute(t, p))
-	p.env["ON"] = "1"
-	dep.When.OS = "darwin"
+	p.env["ON"] = "0"
 	require.Empty(t, compute(t, p))
-	dep.When.OS = "linux"
+	p.env["ON"] = "1"
+	dep.When["OS"] = "darwin"
+	require.Empty(t, compute(t, p))
+	dep.When["OS"] = "linux"
 	_, err := p.Compute()
 	require.ErrorIs(t, err, os.ErrNotExist)
 	dep.Source = "bin/${OS}"
