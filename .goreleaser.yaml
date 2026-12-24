@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+version: 2
+project_name: dotgen
+
+builds:
+  - env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - >-
+        -s -w
+        -X github.com/amir-ahmad/dotgen/cmd.version={{ .Version }}
+        -X github.com/amir-ahmad/dotgen/cmd.commit={{ .FullCommit }}
+        -X github.com/amir-ahmad/dotgen/cmd.date={{ .Date }}
+
+archives:
+  - formats: [tar.gz]
+
+release:
+  prerelease: auto
+
+dockers_v2:
+  - images: [ghcr.io/amir-ahmad/dotgen]
+    platforms: [linux/amd64, linux/arm64]
+    tags:
+      - 'v{{ .Version }}'
+      - '{{ if and (not .Prerelease) (not .IsSnapshot) }}latest{{ end }}'
+    labels:
+      org.opencontainers.image.source: https://github.com/Amir-Ahmad/dotgen
+      org.opencontainers.image.description: YAML-based dotfile manager
+      org.opencontainers.image.revision: '{{ .FullCommit }}'
+      org.opencontainers.image.version: '{{ .Version }}'
