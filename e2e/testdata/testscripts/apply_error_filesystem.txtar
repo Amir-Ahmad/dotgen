@@ -1,0 +1,25 @@
+[root] skip 'root can write to a read-only directory'
+env HOME=$WORK/dest
+mkdir dest/locked
+chmod 0500 dest/locked
+# Inspection succeeds but staging the second copy fails.
+exitcode 1 dotgen apply
+stderr 'copy .*locked/file: .*permission denied'
+cmp dest/first home/first
+! exists dest/locked/file
+
+chmod 0700 dest/locked
+exec dotgen apply
+stdout '\[unchanged\]\[copy\] home/first'
+cmp dest/locked/file home/locked/file
+
+-- .dotgen/config.yaml --
+version: 1
+deploy:
+  - source: home
+    target: "~"
+    action: copy
+-- home/first --
+first
+-- home/locked/file --
+second

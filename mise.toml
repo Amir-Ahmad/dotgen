@@ -1,3 +1,7 @@
 [tools]
 "go" = "1.27"
 "go:golang.org/x/tools/gopls" = "latest"
+
+[tasks.test]
+description = "Run unit and end-to-end tests"
+run = "go test ./..."

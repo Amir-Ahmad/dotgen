@@ -1,0 +1,38 @@
+[root] skip 'root bypasses escalation'
+env HOME=$WORK/dest DOTGEN_BECOME=fake-become
+exec dotgen apply
+cmpenv stdout created
+! stderr .
+exists escalated
+exec test -L dest/profile
+cmp dest/profile home/profile
+cmp dest/system/service etc/service
+mode 0600 dest/system/service
+
+rm escalated
+exec dotgen apply
+cmpenv stdout unchanged
+! stderr .
+! exists escalated
+
+-- .dotgen/config.yaml --
+version: 1
+deploy:
+  - source: home
+    target: "~"
+  - source: etc
+    target: ~/system
+    action: copy
+    become: true
+-- home/profile --
+profile
+-- etc/service --
+service
+-- created --
+[create][mkdir] $HOME
+[create][symlink] home/profile -> $HOME/profile
+[create][become][mkdir] $HOME/system
+[create][become][copy] etc/service -> $HOME/system/service
+-- unchanged --
+[unchanged][symlink] home/profile -> $HOME/profile
+[unchanged][become][copy] etc/service -> $HOME/system/service

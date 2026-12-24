@@ -1,0 +1,24 @@
+env HOME=$WORK/dest DOTGEN_BECOME=fake-become DENY_BECOME=yes
+# Ordinary changes alone must not trigger authentication.
+exec dotgen apply
+stdout '\[unchanged\]\[become\]\[copy\]'
+! stderr .
+! exists escalated
+cmp dest/profile home/profile
+cmp dest/system/service etc/service
+
+-- .dotgen/config.yaml --
+version: 1
+deploy:
+  - source: etc
+    target: ~/system
+    action: copy
+    become: true
+  - source: home
+    target: "~"
+-- home/profile --
+profile
+-- etc/service --
+service
+-- dest/system/service --
+service

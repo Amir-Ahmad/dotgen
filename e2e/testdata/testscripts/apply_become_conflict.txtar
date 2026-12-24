@@ -1,0 +1,24 @@
+env HOME=$WORK/dest DOTGEN_BECOME=fake-become DENY_BECOME=yes
+exitcode 2 dotgen apply
+stdout '\[create\]\[become\]'
+stdout '\[conflict\]\[symlink\]'
+! exists escalated
+! exists dest/system
+cmp dest/profile original
+
+-- .dotgen/config.yaml --
+version: 1
+deploy:
+  - source: etc
+    target: ~/system
+    become: true
+  - source: home
+    target: "~"
+-- etc/service --
+service
+-- home/profile --
+new
+-- dest/profile --
+old
+-- original --
+old

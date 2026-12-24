@@ -1,0 +1,14 @@
+[root] skip 'root bypasses escalation'
+env HOME=$WORK/dest DOTGEN_BECOME=$WORK/missing-runner
+exitcode 1 dotgen apply
+stderr 'starting become helper: .*missing-runner.*no changes applied'
+! exists dest
+
+-- .dotgen/config.yaml --
+version: 1
+deploy:
+  - source: etc
+    target: "~"
+    become: true
+-- etc/service --
+service

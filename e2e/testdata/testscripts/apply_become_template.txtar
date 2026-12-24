@@ -1,0 +1,23 @@
+[root] skip 'root bypasses escalation'
+env HOME=$WORK/dest DOTGEN_BECOME=fake-become
+exec dotgen apply
+stdout '\[create\]\[become\]\[template\]'
+! stderr .
+exists escalated
+cmp dest/service expected
+
+-- .dotgen/config.yaml --
+version: 1
+templates:
+  - match: '*.tmpl'
+    trimSuffix: .tmpl
+    command: [sh, -c, 'test -z "$IN_HELPER" && test ! -e escalated && echo rendered && cat']
+deploy:
+  - source: etc
+    target: "~"
+    become: true
+-- etc/service.tmpl --
+service
+-- expected --
+rendered
+service

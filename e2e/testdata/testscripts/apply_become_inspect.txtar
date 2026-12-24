@@ -1,0 +1,24 @@
+[root] skip 'root can read mode 000 files'
+env HOME=$WORK/dest DOTGEN_BECOME=fake-become
+# Local inspection retries through the helper. Our runner has no extra
+# privileges, so the helper should return the read error over the protocol.
+chmod 0000 dest/service
+exitcode 1 dotgen apply --force
+stderr 'open .*dest/service: permission denied'
+exists escalated
+chmod 0600 dest/service
+cmp dest/service original
+
+-- .dotgen/config.yaml --
+version: 1
+deploy:
+  - source: etc
+    target: "~"
+    action: copy
+    become: true
+-- etc/service --
+new
+-- dest/service --
+old
+-- original --
+old

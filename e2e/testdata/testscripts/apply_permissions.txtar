@@ -1,0 +1,28 @@
+env HOME=$WORK/dest
+chmod 0755 home/bin/tool
+chmod 0644 home/config
+chmod 0755 home/script.tmpl
+exec dotgen apply
+! stderr .
+# Install privately, retaining the source owner's executable bit.
+mode 0700 dest
+mode 0700 dest/bin
+mode 0700 dest/bin/tool
+mode 0600 dest/config
+mode 0700 dest/script
+
+-- .dotgen/config.yaml --
+version: 1
+templates:
+  - match: '*.tmpl'
+    trimSuffix: .tmpl
+deploy:
+  - source: home
+    target: "~"
+    action: copy
+-- home/bin/tool --
+tool
+-- home/config --
+config
+-- home/script.tmpl --
+script

@@ -1,0 +1,21 @@
+env HOME=$WORK/dest
+exitcode 1 dotgen apply -c .dotgen/malformed.yaml
+stderr 'error reading version from config file'
+exitcode 1 dotgen apply -c .dotgen/version.yaml
+stderr 'unsupported config version: 42'
+exitcode 1 dotgen apply -c .dotgen/unknown.yaml
+stderr 'decoding config: .*unknown field "becone"'
+! exists dest
+
+-- .dotgen/malformed.yaml --
+version: [
+-- .dotgen/version.yaml --
+version: 42
+-- .dotgen/unknown.yaml --
+version: 1
+deploy:
+  - source: home
+    target: "~"
+    becone: true
+-- home/profile --
+profile

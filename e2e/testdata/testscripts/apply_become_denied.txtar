@@ -1,0 +1,27 @@
+[root] skip 'root bypasses escalation'
+env HOME=$WORK/dest DOTGEN_BECOME=fake-become DENY_BECOME=yes
+# Authentication must precede even the ordinary replacement.
+exitcode 1 dotgen apply --force
+stderr 'authentication denied'
+stderr 'become helper failed to start.*no changes applied'
+exists escalated
+cmp dest/profile original
+! exists dest/system
+
+-- .dotgen/config.yaml --
+version: 1
+deploy:
+  - source: home
+    target: "~"
+    action: copy
+  - source: etc
+    target: ~/system
+    become: true
+-- home/profile --
+new
+-- dest/profile --
+old
+-- original --
+old
+-- etc/service --
+service

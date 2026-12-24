@@ -1,0 +1,51 @@
+env HOME=$WORK/dest ENABLE_HOME=yes ENABLE_EXTRA=
+exec dotgen apply
+! stderr .
+cmp dest/profile 'home/profile#work'
+cmp dest/tool 'home/tool#linux'
+cmp dest/default home/default
+! exists dest/unmatched
+! exists dest/nested/private.key
+cmp dest/nested/public home/nested/public
+! exists dest/extra
+
+env ENABLE_EXTRA=yes
+exec dotgen apply
+cmp dest/extra/file extra/file
+
+-- .dotgen/config.yaml --
+version: 1
+variants:
+  delimiter: '#'
+  prefer: [work, linux]
+deploy:
+  - source: home
+    target: "~"
+    action: copy
+    exclude: ['**/*.key']
+    when:
+      env: ENABLE_HOME
+  - source: extra
+    target: ~/extra
+    when:
+      env: ENABLE_EXTRA
+-- home/profile --
+base
+-- home/profile#linux --
+linux
+-- home/profile#work --
+work
+-- home/tool#linux --
+tool
+-- home/default --
+fallback
+-- home/default#other --
+other
+-- home/unmatched#other --
+other
+-- home/nested/private.key --
+private
+-- home/nested/public --
+public
+-- extra/file --
+extra
