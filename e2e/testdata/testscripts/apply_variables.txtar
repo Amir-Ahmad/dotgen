@@ -39,7 +39,7 @@ deploy:
 vars:
   ConText: Work
 -- home/profile.tmpl#Work --
-{{ var "cOnTeXt" }} {{ .Vars.ConText }}
+{{ var "cOnTeXt" }} {{ .Vars.context }}
 {{ var "EnV.Dotgen_Setting" }} {{ env "dotgen_setting" }}
 {{ eq (var "oS") .OS }} {{ eq (var "aRch") .Arch }} {{ eq (var "HOSTname") .Hostname }}
 -- expected --

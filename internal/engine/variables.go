@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -97,19 +98,36 @@ func (p Plan) builtin(key string) (string, bool) {
 }
 
 func (p *Plan) setVars(vars map[string]string) error {
-	seen := make(map[string]bool, len(vars))
-	for k := range vars {
-		key := strings.ToLower(k)
-		if _, ok := p.builtin(key); ok || strings.HasPrefix(key, "env.") {
-			return fmt.Errorf("variable %q is reserved", k)
-		}
-		if seen[key] {
-			return fmt.Errorf("duplicate variable %q (names are case-insensitive)", key)
-		}
-		seen[key] = true
+	merged, err := p.normalizeVars(vars, "")
+	if err != nil {
+		return err
 	}
-	p.vars = vars
+	overrides, err := p.normalizeVars(p.env, "DOTGEN_VAR_")
+	if err != nil {
+		return err
+	}
+	maps.Copy(merged, overrides)
+	p.vars = merged
 	return nil
+}
+
+func (p Plan) normalizeVars(source map[string]string, prefix string) (map[string]string, error) {
+	vars := make(map[string]string)
+	for k, value := range source {
+		name, ok := strings.CutPrefix(k, prefix)
+		if !ok || name == "" {
+			continue
+		}
+		key := strings.ToLower(name)
+		if _, ok := p.builtin(key); ok || strings.HasPrefix(key, "env.") {
+			return nil, fmt.Errorf("variable %q is reserved", name)
+		}
+		if _, ok := vars[key]; ok {
+			return nil, fmt.Errorf("duplicate variable %q (names are case-insensitive)", key)
+		}
+		vars[key] = value
+	}
+	return vars, nil
 }
 
 // Preserve original names for templates and commands. If the environment
@@ -138,7 +156,8 @@ func (p Plan) lookup(key string) (string, bool) {
 	if v, ok := p.builtin(key); ok {
 		return v, true
 	}
-	return lookupFold(p.vars, key)
+	v, ok := p.vars[strings.ToLower(key)]
+	return v, ok
 }
 
 func (p Plan) resolve(key string) (string, error) {

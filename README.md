@@ -50,7 +50,9 @@ vars:
 
 `varsFile` is optional, relative to the config directory, and accepts string values only. Use `${context}` for user variables, `${env.HOME}` for environment variables, or the built-ins `${OS}` (`linux`, `darwin`, `wsl`), `${ARCH}` and `${HOSTNAME}`.
 
-Variable names are case insensitive.
+Variable names are case-insensitive.
+
+You can also define variables using environment variables prefixed with `DOTGEN_VAR_`. For example, `DOTGEN_VAR_CONTEXT=work dotgen plan` sets `${context}` to `work`. Environment variables take precedence over `varsFile`, even when set to an empty string.
 
 ## How files are selected
 
@@ -71,7 +73,7 @@ Go templates have access to:
 - Any environment variable available to dotgen, for example `{{ var "env.HOME" }}` or `{{ env "HOME" }}`
 - Built-ins: `{{ var "OS" }}`, `{{ var "ARCH" }}`, `{{ var "HOSTNAME" }}`
 
-You can also access variables and built-ins directly using Go template syntax (`.Vars.context`, `.OS`, `.Arch`, `.Hostname`). These lookups are case-sensitive.
+You can also access variables and built-ins directly using Go template syntax (`.Vars.context`, `.OS`, `.Arch`, `.Hostname`). These lookups are case-sensitive. Use lowercase keys in `.Vars`.
 
 ## Conflicts
 

@@ -18,6 +18,20 @@ func TestBuiltins(t *testing.T) {
 	}
 }
 
+func TestEnvironmentVars(t *testing.T) {
+	vars := map[string]string{"context": "home", "suffix": "old", "keep": "file"}
+	p, err := NewPlan(config.Config{}, t.TempDir(), vars, map[string]string{
+		"DOTGEN_VAR_CONTEXT": "work", "DOTGEN_VAR_suffix": "",
+		"DOTGEN_VAR_X": "a=b", "DOTGEN_VAR_": "ignored", "OTHER": "ignored",
+	})
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"context": "work", "suffix": "", "keep": "file", "x": "a=b"}, p.vars)
+	require.Equal(t, "home", vars["context"])
+
+	_, err = NewPlan(config.Config{}, t.TempDir(), nil, map[string]string{"DOTGEN_VAR_OS": "bad"})
+	require.ErrorContains(t, err, "reserved")
+}
+
 func TestBuiltinAliases(t *testing.T) {
 	p := fixture(t)
 	got, err := p.interpolateString("${os}/${arch}/${hostname}")

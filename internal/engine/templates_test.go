@@ -46,7 +46,7 @@ func TestTemplateVariableCase(t *testing.T) {
 	require.NoError(t, p.setVars(map[string]string{"Context": "Work"}))
 	p.env["Setting"] = "Enabled"
 	source := filepath.Join(p.baseDir, "file.tmpl")
-	writeFile(t, source, `{{var "oS"}} {{var "CONTEXT"}} {{var "Env.setting"}} {{env "SETTING"}} {{.Vars.Context}}`)
+	writeFile(t, source, `{{var "oS"}} {{var "CONTEXT"}} {{var "Env.setting"}} {{env "SETTING"}} {{.Vars.context}}`)
 	got, err := p.render(source, nil)
 	require.NoError(t, err)
 	require.Equal(t, "linux Work Enabled Enabled Work", string(got))
