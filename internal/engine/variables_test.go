@@ -12,7 +12,7 @@ func TestBuiltins(t *testing.T) {
 	require.Equal(t, "wsl", operatingSystem("linux", "5.15.0-microsoft-standard-WSL2"))
 	require.Equal(t, "linux", operatingSystem("linux", "6.1"))
 	require.Equal(t, "darwin", operatingSystem("darwin", ""))
-	for _, k := range []string{"OS", "ARCH", "HOSTNAME", "os", "arch", "hostname", "env.HOME"} {
+	for _, k := range []string{"OS", "ARCH", "HOSTNAME", "os", "arch", "hostname", "env.HOME", "Os", "HostName", "EnV.home"} {
 		_, err := NewPlan(config.Config{}, t.TempDir(), map[string]string{k: "bad"}, nil)
 		require.ErrorContains(t, err, "reserved")
 	}
@@ -24,8 +24,19 @@ func TestBuiltinAliases(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "linux/amd64/amirpc", got)
 	require.True(t, p.enabled(config.When{"os": "linux", "arch": "amd64", "hostname": "amirpc"}))
-	require.False(t, p.enabled(config.When{"Os": "linux"}))
-	require.False(t, p.enabled(config.When{"CONTEXT": "work"}))
+	require.True(t, p.enabled(config.When{"Os": "linux", "CONTEXT": "work", "EnV.home": p.env["HOME"]}))
+	require.False(t, p.enabled(config.When{"Context": "Work"}))
+}
+
+func TestVariableCaseCollisions(t *testing.T) {
+	p := fixture(t)
+	require.ErrorContains(t, p.setVars(map[string]string{"Foo": "a", "foo": "b"}), "duplicate variable")
+	p.env["Foo"], p.env["foo"] = "a", "b"
+	got, err := p.interpolateString("${ENV.Foo}/${env.foo}")
+	require.NoError(t, err)
+	require.Equal(t, "a/b", got)
+	_, err = p.interpolateString("${env.FOO}")
+	require.Error(t, err)
 }
 
 func TestInterpolateString(t *testing.T) {
@@ -128,10 +139,10 @@ func TestInterpolateString(t *testing.T) {
 			str:      "${OS}/${nope}",
 			wantErr:  true,
 		},
-		"var names are case sensitive": {
-			vars:    map[string]string{"profile": "work"},
-			str:     "${PROFILE}",
-			wantErr: true,
+		"var names are case insensitive": {
+			vars: map[string]string{"ProFile": "Work"},
+			str:  "${PROFILE}/$profile",
+			want: "Work/Work",
 		},
 	}
 
@@ -140,8 +151,8 @@ func TestInterpolateString(t *testing.T) {
 			p := Plan{
 				builtins: tt.builtins,
 				env:      tt.env,
-				vars:     tt.vars,
 			}
+			require.NoError(t, p.setVars(tt.vars))
 
 			got, err := p.interpolateString(tt.str)
 			gotErr := err != nil

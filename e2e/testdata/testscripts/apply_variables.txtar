@@ -1,0 +1,57 @@
+env HOME=$WORK/dest DOTGEN_SETTING=Enabled
+exec dotgen apply
+! stderr .
+cmp dest/Work/profile expected
+! exists dest/skipped
+
+cp missing.tmpl 'home/profile.tmpl#Work'
+exitcode 1 dotgen plan
+stderr 'unresolved variable "Missing"'
+
+cp duplicate.yaml .dotgen/vars.yaml
+exitcode 1 dotgen plan
+stderr 'duplicate variable "context"'
+
+cp reserved.yaml .dotgen/vars.yaml
+exitcode 1 dotgen plan
+stderr 'variable "HostName" is reserved'
+
+-- .dotgen/config.yaml --
+version: 1
+varsFile: vars.yaml
+variants:
+  delimiter: '#'
+  prefer: ['${CONTEXT}']
+templates:
+  - match: '**/*.tmpl'
+    trimSuffix: .tmpl
+deploy:
+  - source: home
+    target: '${Env.home}/${context}'
+    when:
+      Context: Work
+      ENV.dotgen_setting: Enabled
+  - source: home
+    target: ~/skipped
+    when:
+      context: work
+-- .dotgen/vars.yaml --
+vars:
+  ConText: Work
+-- home/profile.tmpl#Work --
+{{ var "cOnTeXt" }} {{ .Vars.ConText }}
+{{ var "EnV.Dotgen_Setting" }} {{ env "dotgen_setting" }}
+{{ eq (var "oS") .OS }} {{ eq (var "aRch") .Arch }} {{ eq (var "HOSTname") .Hostname }}
+-- expected --
+Work Work
+Enabled Enabled
+true true true
+-- missing.tmpl --
+{{ var "Missing" }}
+-- duplicate.yaml --
+vars:
+  context: Work
+  CONTEXT: Home
+-- reserved.yaml --
+vars:
+  HostName: example

@@ -41,11 +41,22 @@ func TestTemplates(t *testing.T) {
 	require.Equal(t, StatusConflict, compute(t, p)[2].Status)
 }
 
+func TestTemplateVariableCase(t *testing.T) {
+	p := fixture(t)
+	require.NoError(t, p.setVars(map[string]string{"Context": "Work"}))
+	p.env["Setting"] = "Enabled"
+	source := filepath.Join(p.baseDir, "file.tmpl")
+	writeFile(t, source, `{{var "oS"}} {{var "CONTEXT"}} {{var "Env.setting"}} {{env "SETTING"}} {{.Vars.Context}}`)
+	got, err := p.render(source, nil)
+	require.NoError(t, err)
+	require.Equal(t, "linux Work Enabled Enabled Work", string(got))
+}
+
 func TestTemplateErrors(t *testing.T) {
 	p := fixture(t)
 	source := filepath.Join(p.baseDir, "home/file.tmpl")
 	p.conf.Templates = []config.Template{{Match: "**/*.tmpl", TrimSuffix: ".tmpl"}}
-	for _, text := range []string{"{{", `{{.Vars.nope}}`, `{{env "MISSING"}}`} {
+	for _, text := range []string{"{{", `{{.Vars.nope}}`, `{{var "nope"}}`, `{{env "MISSING"}}`} {
 		writeFile(t, source, text)
 		_, err := p.Compute()
 		require.Error(t, err)

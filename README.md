@@ -50,6 +50,8 @@ vars:
 
 `varsFile` is optional, relative to the config directory, and accepts string values only. Use `${context}` for user variables, `${env.HOME}` for environment variables, or the built-ins `${OS}` (`linux`, `darwin`, `wsl`), `${ARCH}` and `${HOSTNAME}`.
 
+Variable names are case insensitive.
+
 ## How files are selected
 
 Sources are directories relative to the repo root (the parent of `.dotgen`). Missing sources are skipped only for interpolated paths like `bin/${OS}`.
@@ -63,7 +65,13 @@ Sources are directories relative to the repo root (the parent of `.dotgen`). Mis
 
 Variants resolve before template matching. In the example, `home/ssh/config.tmpl#linux` matches as `ssh/config.tmpl` and renders to `~/.ssh/config`. The first matching, non-excluded rule wins. A failed `when` skips the file.
 
-Go templates expose `{{ .OS }}`, `{{ .Arch }}`, `{{ .Hostname }}`, `{{ .Vars.context }}` and `{{ env "HOME" }}`. A `command` replaces Go templating and runs in the repo root, reading the source from stdin and writing the result to stdout.
+Go templates have access to:
+
+- Any user defined variable, for example `{{ var "context" }}`
+- Any environment variable available to dotgen, for example `{{ var "env.HOME" }}` or `{{ env "HOME" }}`
+- Built-ins: `{{ var "OS" }}`, `{{ var "ARCH" }}`, `{{ var "HOSTNAME" }}`
+
+You can also access variables and built-ins directly using Go template syntax (`.Vars.context`, `.OS`, `.Arch`, `.Hostname`). These lookups are case-sensitive.
 
 ## Conflicts
 

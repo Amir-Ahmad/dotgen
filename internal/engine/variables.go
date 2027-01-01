@@ -92,33 +92,60 @@ func NewPlan(conf config.Config, baseDir string, vars, env map[string]string) (P
 }
 
 func (p Plan) builtin(key string) (string, bool) {
-	if key == strings.ToLower(key) {
-		key = strings.ToUpper(key)
-	}
-	v, ok := p.builtins[key]
+	v, ok := p.builtins[strings.ToUpper(key)]
 	return v, ok
 }
 
 func (p *Plan) setVars(vars map[string]string) error {
+	seen := make(map[string]bool, len(vars))
 	for k := range vars {
-		if _, ok := p.builtin(k); ok || strings.HasPrefix(k, "env.") {
+		key := strings.ToLower(k)
+		if _, ok := p.builtin(key); ok || strings.HasPrefix(key, "env.") {
 			return fmt.Errorf("variable %q is reserved", k)
 		}
+		if seen[key] {
+			return fmt.Errorf("duplicate variable %q (names are case-insensitive)", key)
+		}
+		seen[key] = true
 	}
 	p.vars = vars
 	return nil
 }
 
+// Preserve original names for templates and commands. If the environment
+// contains multiple spellings, only an exact match can disambiguate them.
+func lookupFold(values map[string]string, name string) (string, bool) {
+	if v, ok := values[name]; ok {
+		return v, true
+	}
+	var value string
+	var found bool
+	for k, v := range values {
+		if strings.EqualFold(k, name) {
+			if found {
+				return "", false
+			}
+			value, found = v, true
+		}
+	}
+	return value, found
+}
+
 func (p Plan) lookup(key string) (string, bool) {
-	if name, ok := strings.CutPrefix(key, "env."); ok {
-		v, ok := p.env[name]
-		return v, ok
+	if prefix, name, ok := strings.Cut(key, "."); ok && strings.EqualFold(prefix, "env") {
+		return lookupFold(p.env, name)
 	}
 	if v, ok := p.builtin(key); ok {
 		return v, true
 	}
-	v, ok := p.vars[key]
-	return v, ok
+	return lookupFold(p.vars, key)
+}
+
+func (p Plan) resolve(key string) (string, error) {
+	if v, ok := p.lookup(key); ok {
+		return v, nil
+	}
+	return "", fmt.Errorf("unresolved variable %q", key)
 }
 
 func (p Plan) interpolateString(s string) (string, error) {
@@ -136,11 +163,12 @@ func (p Plan) interpolateString(s string) (string, error) {
 	}
 	var err error
 	out := os.Expand(s, func(key string) string {
-		if v, ok := p.lookup(key); ok {
-			return v
+		if err != nil {
+			return ""
 		}
-		err = fmt.Errorf("unresolved variable %q", key)
-		return ""
+		var value string
+		value, err = p.resolve(key)
+		return value
 	})
 	if err != nil {
 		return "", err
@@ -154,7 +182,7 @@ func (p Plan) expandPath(s string) (string, error) {
 		return "", err
 	}
 	if path == "~" || strings.HasPrefix(path, "~/") {
-		home := p.env["HOME"]
+		home, _ := lookupFold(p.env, "HOME")
 		if !filepath.IsAbs(home) {
 			return "", fmt.Errorf("HOME must be an absolute path")
 		}

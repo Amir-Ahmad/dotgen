@@ -69,13 +69,16 @@ func (p Plan) render(source string, command []string) ([]byte, error) {
 		}
 		return out, nil
 	}
-	funcs := template.FuncMap{"env": func(key string) (string, error) {
-		v, ok := p.env[key]
-		if !ok {
-			return "", fmt.Errorf("missing environment variable %q", key)
-		}
-		return v, nil
-	}}
+	funcs := template.FuncMap{
+		"env": func(key string) (string, error) {
+			v, ok := lookupFold(p.env, key)
+			if !ok {
+				return "", fmt.Errorf("missing environment variable %q", key)
+			}
+			return v, nil
+		},
+		"var": p.resolve,
+	}
 	t, err := template.New(filepath.Base(source)).Option("missingkey=error").Funcs(funcs).Parse(string(raw))
 	if err != nil {
 		return nil, err
